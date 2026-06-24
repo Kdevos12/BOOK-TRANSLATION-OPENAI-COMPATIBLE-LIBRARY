@@ -10,6 +10,9 @@ writes ``glossary.json``; a human may edit it, but the pipeline does not stall.
 
 from __future__ import annotations
 
+import json
+from dataclasses import asdict
+
 from .llm import LLMClient
 from .models import Document, GlossaryEntry
 
@@ -18,10 +21,11 @@ class Glossary:
     """A collection of :class:`~booktrans.models.GlossaryEntry`, with logic."""
 
     def __init__(self, entries: list[GlossaryEntry] | None = None) -> None:
-        raise NotImplementedError
+        self.entries = entries or []
+        self._by_source = {e.source.lower(): e for e in self.entries}
 
     def lookup(self, source: str) -> GlossaryEntry | None:
-        raise NotImplementedError
+        return self._by_source.get(source.lower())
 
     def as_prompt(self, target_lang: str, source_text: str | None = None) -> str:
         """Render the relevant terms for prompt injection.
@@ -29,18 +33,38 @@ class Glossary:
         If ``source_text`` is given, return only entries that actually appear in
         it (keeps the prompt small on large glossaries).
         """
-        raise NotImplementedError
+        lines = []
+        for e in self.entries:
+            tgt = e.targets.get(target_lang)
+            if not tgt:
+                continue
+            if source_text and e.source.lower() not in source_text.lower():
+                continue
+            lines.append(f"- {e.source} -> {tgt}")
+        return "\n".join(lines)
 
     def check_usage(self, source_text: str, translation: str, target_lang: str) -> list[str]:
         """Return locked terms whose mandated target form is missing from ``translation``."""
-        raise NotImplementedError
+        missing = []
+        for e in self.entries:
+            if not e.locked:
+                continue
+            tgt = e.targets.get(target_lang)
+            if not tgt:
+                continue
+            if e.source.lower() in source_text.lower() and tgt.lower() not in translation.lower():
+                missing.append(e.source)
+        return missing
 
     def save(self, path: str) -> None:
-        raise NotImplementedError
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump([asdict(e) for e in self.entries], fh, ensure_ascii=False, indent=2)
 
     @classmethod
     def load(cls, path: str) -> "Glossary":
-        raise NotImplementedError
+        with open(path, encoding="utf-8") as fh:
+            data = json.load(fh)
+        return cls([GlossaryEntry(**d) for d in data])
 
 
 class GlossaryBuilder:
