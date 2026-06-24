@@ -52,7 +52,7 @@ class Block:
     @property
     def text(self) -> str:
         """Concatenated source text of the block."""
-        raise NotImplementedError
+        return "".join(s.text for s in self.spans)
 
 
 @dataclass
@@ -72,7 +72,8 @@ class Document:
 
     def iter_blocks(self):
         """Yield every block across all pages in reading order."""
-        raise NotImplementedError
+        for page in self.pages:
+            yield from page.blocks
 
 
 @dataclass
