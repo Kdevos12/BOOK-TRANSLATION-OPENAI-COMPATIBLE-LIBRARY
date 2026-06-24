@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.sqlite
+glossary.json
+*.egg-info/
+dist/
+build/
+.venv/

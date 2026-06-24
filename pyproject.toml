@@ -1,0 +1,23 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "booktrans"
+version = "0.0.1"
+description = "Non-destructive, context-aware, glossary-driven PDF book translation via any OpenAI-compatible API."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = [
+    "pymupdf>=1.24",
+    "openai>=1.0",
+]
+
+[project.optional-dependencies]
+# Lighter, offline keyword extraction fallback for the glossary builder.
+keywords = ["keybert", "scikit-learn"]
+dev = ["pytest"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/booktrans"]
