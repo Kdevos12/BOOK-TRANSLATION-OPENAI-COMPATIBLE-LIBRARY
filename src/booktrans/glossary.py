@@ -85,10 +85,13 @@ class GlossaryBuilder:
         ]
         raw = self.llm.complete(messages)
         start, end = raw.find("["), raw.rfind("]")
-        items = _json.loads(raw[start:end + 1]) if start != -1 else []
-        entries = [GlossaryEntry(source=i["source"],
-                                 targets={target_lang: i["target"]}, locked=True)
-                   for i in items]
+        try:
+            items = _json.loads(raw[start:end + 1]) if start != -1 else []
+            entries = [GlossaryEntry(source=i["source"],
+                                     targets={target_lang: i["target"]}, locked=True)
+                       for i in items]
+        except (_json.JSONDecodeError, KeyError, TypeError):
+            entries = []
         return Glossary(entries)
 
     def _extract_terms(self, document: Document) -> list[tuple[str, int]]:

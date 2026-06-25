@@ -18,3 +18,10 @@ def test_build_parses_llm_json_into_glossary():
     g = GlossaryBuilder(_FakeLLM(payload)).build(doc, "fr")
     e = g.lookup("gradient descent")
     assert e.targets["fr"] == "descente de gradient" and e.locked
+
+
+def test_build_survives_malformed_llm_json():
+    payload = "Sure! Here you go: [ {oops not json"
+    doc = Document(path="x", pages=[Page(0, (1, 1), [make_block("gradient descent text")])])
+    g = GlossaryBuilder(_FakeLLM(payload)).build(doc, "fr")
+    assert g.entries == []
