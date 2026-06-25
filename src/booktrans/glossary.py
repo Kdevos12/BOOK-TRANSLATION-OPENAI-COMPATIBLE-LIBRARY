@@ -10,7 +10,7 @@ writes ``glossary.json``; a human may edit it, but the pipeline does not stall.
 
 from __future__ import annotations
 
-import json
+import json as _json
 from dataclasses import asdict
 
 from .llm import LLMClient
@@ -58,12 +58,12 @@ class Glossary:
 
     def save(self, path: str) -> None:
         with open(path, "w", encoding="utf-8") as fh:
-            json.dump([asdict(e) for e in self.entries], fh, ensure_ascii=False, indent=2)
+            _json.dump([asdict(e) for e in self.entries], fh, ensure_ascii=False, indent=2)
 
     @classmethod
     def load(cls, path: str) -> "Glossary":
         with open(path, encoding="utf-8") as fh:
-            data = json.load(fh)
+            data = _json.load(fh)
         return cls([GlossaryEntry(**d) for d in data])
 
 
@@ -71,11 +71,25 @@ class GlossaryBuilder:
     """Extract key terms from the whole book and propose translations."""
 
     def __init__(self, llm: LLMClient) -> None:
-        raise NotImplementedError
+        self.llm = llm
 
     def build(self, document: Document, target_lang: str) -> Glossary:
         """Scan all blocks, extract terms, propose ``target_lang`` translations."""
-        raise NotImplementedError
+        corpus = "\n".join(b.text for b in document.iter_blocks())[:12000]
+        messages = [
+            {"role": "system",
+             "content": "Extract key technical/recurring terms from the text and give "
+                        f"their best {target_lang} translation. Reply ONLY with a JSON "
+                        'array of {"source","target"} objects.'},
+            {"role": "user", "content": corpus},
+        ]
+        raw = self.llm.complete(messages)
+        start, end = raw.find("["), raw.rfind("]")
+        items = _json.loads(raw[start:end + 1]) if start != -1 else []
+        entries = [GlossaryEntry(source=i["source"],
+                                 targets={target_lang: i["target"]}, locked=True)
+                   for i in items]
+        return Glossary(entries)
 
     def _extract_terms(self, document: Document) -> list[tuple[str, int]]:
         """Candidate terms + frequency. LLM by default; TF-IDF/KeyBERT fallback (extra)."""
