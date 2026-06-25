@@ -12,6 +12,8 @@ Per translatable block:
 
 from __future__ import annotations
 
+import hashlib
+
 from .cache import TranslationCache
 from .classify import BlockClassifier
 from .context import ContextManager
@@ -35,12 +37,38 @@ class Translator:
         classifier: BlockClassifier,
         typographer: Typographer,
     ) -> None:
-        raise NotImplementedError
+        self.llm = llm
+        self.prompt = prompt
+        self.glossary = glossary
+        self.context = context
+        self.cache = cache
+        self.classifier = classifier
+        self.typographer = typographer
+        self._style_hash = hashlib.sha256(
+            self.prompt.system_message().encode("utf-8")).hexdigest()[:16]
 
     def translate(self, document: Document) -> Document:
         """Fill ``Block.translation`` for every translatable block, in place."""
-        raise NotImplementedError
+        target = self.prompt.target_lang
+        for block in document.iter_blocks():
+            if not block.translatable:
+                continue
+            block.translation = self._translate_block(block, target)
+            self.context.record(block)
+        return document
 
     def _translate_block(self, block, target_lang: str) -> str:
         """Single-block path: mask -> cache -> prompt -> LLM -> restore -> normalize -> enforce."""
-        raise NotImplementedError
+        source = block.text
+        key = self.cache.key(source, target_lang, self.llm.model, self._style_hash)
+        cached = self.cache.get(key)
+        if cached is not None:
+            return cached
+        masked, mapping = self.classifier.protect_inline(source)
+        messages = self.prompt.build(masked, self.glossary,
+                                     self.context.window_for(block))
+        out = self.llm.complete(messages)
+        out = self.classifier.restore_inline(out, mapping)
+        out = self.typographer.normalize(out)
+        self.cache.put(key, out)
+        return out
