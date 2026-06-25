@@ -26,9 +26,14 @@ class CoverStamper:
         text = _BANNER.get(self.target_lang,
                            "Automatic translation — {url}").format(url=self.repo_url)
         pdf = fitz.open(pdf_path)
-        page = pdf[0]
-        rect = fitz.Rect(20, 20, page.rect.width - 20, 48)
-        page.draw_rect(rect, color=(0, 0, 0), fill=(1, 1, 0.6))
-        page.insert_textbox(rect, text, fontsize=9, fontname="helv", align=1)
-        pdf.saveIncr()  # save in place
-        pdf.close()
+        if len(pdf) == 0:
+            pdf.close()
+            return
+        try:
+            page = pdf[0]
+            rect = fitz.Rect(20, 20, page.rect.width - 20, 48)
+            page.draw_rect(rect, color=(0, 0, 0), fill=(1, 1, 0.6))
+            page.insert_textbox(rect, text, fontsize=9, fontname="helv", align=1)
+            pdf.saveIncr()  # save in place
+        finally:
+            pdf.close()
