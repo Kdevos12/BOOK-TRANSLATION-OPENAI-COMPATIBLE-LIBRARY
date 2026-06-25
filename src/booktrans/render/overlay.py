@@ -51,7 +51,7 @@ class OverlayRenderer(Renderer):
         rather than clipping silently. Returns the size actually used.
         """
         rect = fitz.Rect(block.bbox)
-        size = block.spans[0].size or 11.0
+        size = (block.spans[0].size if block.spans else None) or 11.0
         while size >= self.min_font_size:
             rc = page.insert_textbox(rect, block.translation, fontsize=size,
                                      fontname="helv", align=0)
@@ -59,6 +59,6 @@ class OverlayRenderer(Renderer):
                 return size
             size -= 0.5
         page.insert_textbox(rect, block.translation, fontsize=self.min_font_size,
-                            fontname="helv")
+                            fontname="helv", align=0)
         log.warning("overflow on page %s: %.20s...", block.page_no, block.translation)
         return self.min_font_size
