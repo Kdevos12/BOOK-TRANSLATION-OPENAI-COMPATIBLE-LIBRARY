@@ -11,8 +11,11 @@ class Extractor:
     """Read a born-digital PDF into the shared data model.
 
     Uses ``page.get_text("dict")`` to keep geometry (bbox), fonts, sizes and
-    colors. Merges spans into paragraph-level ``Block``s, tags running
-    headers/footers, and detects chapter boundaries for the context manager.
+    colors, and groups each PyMuPDF text block (as already segmented by
+    PyMuPDF) into a paragraph-level ``Block``. Span-merging across PyMuPDF's
+    own blocks, header/footer tagging, and chapter-boundary detection are
+    reserved for later (see the ``NotImplementedError`` stubs below) and are
+    not performed by :meth:`extract`.
     """
 
     def extract(self, pdf_path: str) -> Document:

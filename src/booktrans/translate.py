@@ -13,6 +13,7 @@ Per translatable block:
 from __future__ import annotations
 
 import hashlib
+import logging
 
 from .cache import TranslationCache
 from .classify import BlockClassifier
@@ -22,6 +23,8 @@ from .llm import LLMClient
 from .models import Document
 from .prompt import PromptBuilder
 from .typography import Typographer
+
+log = logging.getLogger(__name__)
 
 
 class Translator:
@@ -70,5 +73,8 @@ class Translator:
         out = self.llm.complete(messages)
         out = self.classifier.restore_inline(out, mapping)
         out = self.typographer.normalize(out)
+        missing = self.glossary.check_usage(source, out, target_lang)
+        if missing:
+            log.warning("glossary terms missing in translation: %s", missing)
         self.cache.put(key, out)
         return out
