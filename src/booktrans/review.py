@@ -53,7 +53,7 @@ class BackTranslationReviewer(Reviewer):
             {"role": "user", "content": block.translation},
         ])
         ratio = difflib.SequenceMatcher(None, block.text.lower(), back.lower()).ratio()
-        if ratio <= 0.52:
+        if ratio < 0.6:
             return [Issue(block=block, kind="mistranslation",
                           detail=f"back-translation diverges (ratio={ratio:.2f}): {back!r}")]
         return []
