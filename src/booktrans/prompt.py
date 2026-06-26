@@ -21,6 +21,9 @@ if TYPE_CHECKING:
     from .glossary import Glossary
 
 
+_LANG = {"en": "English", "fr": "French", "de": "German"}
+
+
 @dataclass
 class StyleProfile:
     """Knobs that shape *how* the text is translated, not *what* it says.
@@ -68,7 +71,30 @@ class PromptBuilder:
         protected placeholders verbatim; never add/omit content; never explain;
         return only the translation.
         """
-        raise NotImplementedError
+        s = self.style
+        tgt = _LANG.get(self.target_lang, self.target_lang)
+        src = _LANG.get(self.source_lang, self.source_lang)
+        rules = [
+            f"You are a professional book translator translating from {src} to {tgt}.",
+            f"Register: {s.register}; audience: {s.audience}; formality: {s.formality}.",
+        ]
+        if s.preserve_voice:
+            rules.append("Preserve the author's voice, tone and didactic rhythm.")
+        if s.adapt_to_target_conventions:
+            rules.append(f"Write idiomatic scholarly {tgt}; restructure sentences for "
+                         f"the target language, do not transliterate source syntax.")
+        if s.keep_idioms_natural:
+            rules.append("Render idioms and metaphors by equivalence, never word-for-word.")
+        if s.keep_entities_untranslated:
+            rules.append("Keep proper names, cited work titles and product names untranslated.")
+        rules += [
+            "Never add or omit content.",
+            "Keep any ⟦...⟧ placeholder tokens exactly as-is.",
+            "Return ONLY the translation, with no comments or explanations.",
+        ]
+        if s.notes:
+            rules.append(s.notes)
+        return "\n".join(rules)
 
     def user_message(
         self,
@@ -77,7 +103,18 @@ class PromptBuilder:
         context: BookContext,
     ) -> str:
         """Build the per-block message: glossary terms in play + context + text."""
-        raise NotImplementedError
+        parts = []
+        if context.summary:
+            parts.append(f"[BOOK CONTEXT]\n{context.summary}")
+        if context.current_chapter:
+            parts.append(f"[CHAPTER]\n{context.current_chapter}")
+        if context.prev_text:
+            parts.append(f"[PRECEDING TEXT]\n{context.prev_text}")
+        gloss = glossary.as_prompt(self.target_lang, source_text)
+        if gloss:
+            parts.append(f"[GLOSSARY — use these exactly]\n{gloss}")
+        parts.append(f"[TEXT TO TRANSLATE]\n{source_text}")
+        return "\n\n".join(parts)
 
     def build(
         self,
@@ -86,4 +123,10 @@ class PromptBuilder:
         context: BookContext,
     ) -> list[dict]:
         """Return OpenAI-style ``[{role, content}, ...]`` messages."""
-        raise NotImplementedError
+        msgs = [{"role": "system", "content": self.system_message()}]
+        for src, tgt in self.examples:
+            msgs.append({"role": "user", "content": f"[TEXT TO TRANSLATE]\n{src}"})
+            msgs.append({"role": "assistant", "content": tgt})
+        msgs.append({"role": "user",
+                     "content": self.user_message(source_text, glossary, context)})
+        return msgs

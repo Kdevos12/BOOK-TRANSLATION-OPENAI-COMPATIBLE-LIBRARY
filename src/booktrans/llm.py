@@ -18,7 +18,15 @@ class LLMClient:
         timeout: float = 60.0,
         max_retries: int = 3,
     ) -> None:
-        raise NotImplementedError
+        from openai import OpenAI
+
+        self.model = model
+        self._client = OpenAI(
+            base_url=base_url,
+            api_key=api_key,
+            timeout=timeout,
+            max_retries=max_retries,
+        )
 
     def complete(
         self,
@@ -26,4 +34,9 @@ class LLMClient:
         temperature: float = 0.2,
     ) -> str:
         """Send chat messages, return the assistant's text. Retries on transient errors."""
-        raise NotImplementedError
+        resp = self._client.chat.completions.create(
+            model=self.model,
+            messages=messages,
+            temperature=temperature,
+        )
+        return resp.choices[0].message.content

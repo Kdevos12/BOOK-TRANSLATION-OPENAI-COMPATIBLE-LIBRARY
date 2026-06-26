@@ -6,6 +6,7 @@ re-architecture. ``NullReviewer`` is the default and makes zero calls.
 
 from __future__ import annotations
 
+import difflib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
@@ -42,7 +43,17 @@ class BackTranslationReviewer(Reviewer):
     """Translate back to the source language and flag semantic drift (LLM-based)."""
 
     def __init__(self, llm: LLMClient) -> None:
-        raise NotImplementedError
+        self.llm = llm
 
     def check(self, block: Block, target_lang: str) -> list[Issue]:
-        raise NotImplementedError
+        if not block.translation:
+            return []
+        back = self.llm.complete([
+            {"role": "system", "content": "Translate to English. Reply only with the translation."},
+            {"role": "user", "content": block.translation},
+        ])
+        ratio = difflib.SequenceMatcher(None, block.text.lower(), back.lower()).ratio()
+        if ratio < 0.6:
+            return [Issue(block=block, kind="mistranslation",
+                          detail=f"back-translation diverges (ratio={ratio:.2f}): {back!r}")]
+        return []

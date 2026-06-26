@@ -1,0 +1,25 @@
+from booktrans.typography import Typographer
+
+NBSP = " "
+
+def test_french_space_before_high_punct():
+    out = Typographer("fr").normalize("Bonjour ; ça va ?")
+    assert f"Bonjour{NBSP};" in out
+    assert f"va{NBSP}?" in out
+
+def test_french_quotes():
+    out = Typographer("fr").normalize('Il dit "oui".')
+    assert "«" in out and "»" in out
+
+def test_german_quotes():
+    out = Typographer("de").normalize('Er sagt "ja".')
+    # German quotes: „ (open) and " (close)
+    assert chr(0x201e) in out and chr(0x201d) in out
+
+def test_idempotent():
+    t = Typographer("fr")
+    once = t.normalize("Bonjour ; ça va ?")
+    assert t.normalize(once) == once
+
+def test_unknown_lang_is_noop():
+    assert Typographer("xx").normalize("a ; b") == "a ; b"
