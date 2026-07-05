@@ -31,7 +31,9 @@ class Typographer:
 
     def _french(self, text: str) -> str:
         # NBSP before ; : ! ? » and after « — collapse any existing space first.
-        text = re.sub(r"\s*([;:!?»])", NBSP + r"\1", text)
+        # The colon is URL-safe: a ':' in '://' (URL scheme) is left untouched,
+        # so a literal URL the model failed to protect isn't mangled to 'https ://'.
+        text = re.sub(r"\s*([;!?»]|:(?!//))", NBSP + r"\1", text)
         text = re.sub(r"«\s*", "«" + NBSP, text)
         text = self._straight_to_guillemets(text, "«" + NBSP, NBSP + "»")
         return text

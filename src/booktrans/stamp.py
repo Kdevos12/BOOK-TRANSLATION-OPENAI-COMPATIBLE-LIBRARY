@@ -8,9 +8,11 @@ link to the repository.
 from __future__ import annotations
 import fitz
 
+from .fonts import FONT_FILE, FONT_NAME, sanitize
+
 _BANNER = {
-    "fr": "Traduction automatique — {url}",
-    "de": "Automatische Übersetzung — {url}",
+    "fr": "Traduction automatique - {url}",
+    "de": "Automatische Übersetzung - {url}",
 }
 
 
@@ -22,9 +24,9 @@ class CoverStamper:
         self.target_lang = target_lang
 
     def stamp(self, pdf_path: str) -> None:
-        """Add the 'Automatic translation — <repo_url>' banner to the cover, in place."""
-        text = _BANNER.get(self.target_lang,
-                           "Automatic translation — {url}").format(url=self.repo_url)
+        """Add the 'Automatic translation - <repo_url>' banner to the cover, in place."""
+        text = sanitize(_BANNER.get(self.target_lang,
+                        "Automatic translation - {url}").format(url=self.repo_url))
         pdf = fitz.open(pdf_path)
         if len(pdf) == 0:
             pdf.close()
@@ -33,7 +35,8 @@ class CoverStamper:
             page = pdf[0]
             rect = fitz.Rect(20, 20, page.rect.width - 20, 48)
             page.draw_rect(rect, color=(0, 0, 0), fill=(1, 1, 0.6))
-            page.insert_textbox(rect, text, fontsize=9, fontname="helv", align=1)
+            page.insert_textbox(rect, text, fontsize=9,
+                                fontname=FONT_NAME, fontfile=FONT_FILE, align=1)
             pdf.saveIncr()  # save in place
         finally:
             pdf.close()

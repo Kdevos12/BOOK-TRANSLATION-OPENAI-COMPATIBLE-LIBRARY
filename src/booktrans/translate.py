@@ -24,6 +24,12 @@ from .models import Document
 from .prompt import PromptBuilder
 from .typography import Typographer
 
+try:  # ponytail: optional dep — progress bar if installed, plain loop otherwise
+    from tqdm import tqdm
+except ImportError:  # pragma: no cover
+    def tqdm(it, **kw):
+        return it
+
 log = logging.getLogger(__name__)
 
 
@@ -53,9 +59,8 @@ class Translator:
     def translate(self, document: Document) -> Document:
         """Fill ``Block.translation`` for every translatable block, in place."""
         target = self.prompt.target_lang
-        for block in document.iter_blocks():
-            if not block.translatable:
-                continue
+        blocks = [b for b in document.iter_blocks() if b.translatable]
+        for block in tqdm(blocks, desc="Translating", unit="block"):
             block.translation = self._translate_block(block, target)
             self.context.record(block)
         return document
@@ -71,8 +76,10 @@ class Translator:
         messages = self.prompt.build(masked, self.glossary,
                                      self.context.window_for(block))
         out = self.llm.complete(messages)
-        out = self.classifier.restore_inline(out, mapping)
+        # Normalize BEFORE restoring protected spans: typography (e.g. FR NBSP
+        # before ':') must not touch restored URLs/equations. Tokens are inert.
         out = self.typographer.normalize(out)
+        out = self.classifier.restore_inline(out, mapping)
         missing = self.glossary.check_usage(source, out, target_lang)
         if missing:
             log.warning("glossary terms missing in translation: %s", missing)

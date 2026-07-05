@@ -38,6 +38,7 @@ class StyleProfile:
     formality: str = "formal"           # formal | neutral | informal (e.g. FR vouvoiement)
     keep_idioms_natural: bool = True     # render idioms/metaphors by equivalence, not word-for-word
     keep_entities_untranslated: bool = True  # author names, cited titles, product names
+    keep_technical_terms: bool = True    # keep established source-lang technical terms w/o standard target translation; gloss once
     notes: str = ""                      # free-form per-book guidance (series tone, etc.)
 
 
@@ -87,6 +88,12 @@ class PromptBuilder:
             rules.append("Render idioms and metaphors by equivalence, never word-for-word.")
         if s.keep_entities_untranslated:
             rules.append("Keep proper names, cited work titles and product names untranslated.")
+        if s.keep_technical_terms:
+            rules.append(
+                f"For established technical or domain-specific terms with no widely "
+                f"accepted {tgt} equivalent, keep the original {src} term rather than "
+                f"inventing a nonstandard translation; on its first occurrence you may "
+                f"add a short parenthetical note in {tgt} suggesting a possible rendering.")
         rules += [
             "Never add or omit content.",
             "Keep any ⟦...⟧ placeholder tokens exactly as-is.",

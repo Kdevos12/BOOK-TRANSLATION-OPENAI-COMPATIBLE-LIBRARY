@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import fitz
 
+from ..fonts import FONT_FILE, FONT_NAME, sanitize
 from ..models import Block, Document
 from .base import Renderer
 
@@ -51,14 +52,15 @@ class OverlayRenderer(Renderer):
         rather than clipping silently. Returns the size actually used.
         """
         rect = fitz.Rect(block.bbox)
+        text = sanitize(block.translation)
         size = (block.spans[0].size if block.spans else None) or 11.0
         while size >= self.min_font_size:
-            rc = page.insert_textbox(rect, block.translation, fontsize=size,
-                                     fontname="helv", align=0)
+            rc = page.insert_textbox(rect, text, fontsize=size,
+                                     fontname=FONT_NAME, fontfile=FONT_FILE, align=0)
             if rc >= 0:
                 return size
             size -= 0.5
-        page.insert_textbox(rect, block.translation, fontsize=self.min_font_size,
-                            fontname="helv", align=0)
+        page.insert_textbox(rect, text, fontsize=self.min_font_size,
+                            fontname=FONT_NAME, fontfile=FONT_FILE, align=0)
         log.warning("overflow on page %s: %.20s...", block.page_no, block.translation)
         return self.min_font_size
